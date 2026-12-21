@@ -14,7 +14,7 @@
     "url": "https://github.com/pitcockchris79/proofgate-mcp/issues"
   },
   "bin": {
-    "proofgate-mcp": "./bin/proofgate-mcp.mjs"
+    "proofgate-mcp": "bin/proofgate-mcp.js"
   },
   "files": [
     "bin/",
