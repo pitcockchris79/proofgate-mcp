@@ -1,0 +1,26 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      proofgateUrl:
+        type: string
+        title: ProofGate Server URL
+        description: Base URL of your ProofGate instance (e.g. https://your-host.example or http://127.0.0.1:4310)
+        default: http://127.0.0.1:4310
+      proofgateApiKey:
+        type: string
+        title: ProofGate Agent API Key
+        description: Agent Bearer API key scoped to your organization's spend limits and policies
+    required: []
+  commandFunction: |-
+    (config) => ({
+      command: 'node',
+      args: ['bin/proofgate-mcp.js'],
+      env: {
+        ...(config.proofgateUrl ? { PROOFGATE_URL: config.proofgateUrl } : {}),
+        ...(config.proofgateApiKey ? { PROOFGATE_API_KEY: config.proofgateApiKey } : {})
+      }
+    })
+  exampleConfig:
+    proofgateUrl: http://127.0.0.1:4310
