@@ -1,0 +1,36 @@
+{
+  "name": "proofgate-mcp",
+  "version": "1.0.0",
+  "description": "Zero-dependency stdio MCP bridge for ProofGate — AI agent spend guardrails, proof-of-work verification, and conditional escrow dispatch.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Christopher Pitcock",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pitcockchris79/proofgate-mcp.git"
+  },
+  "homepage": "https://github.com/pitcockchris79/proofgate-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/pitcockchris79/proofgate-mcp/issues"
+  },
+  "bin": {
+    "proofgate-mcp": "./bin/proofgate-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "escrow",
+    "proof-of-work",
+    "guardrails",
+    "hardware-testing"
+  ]
+}
