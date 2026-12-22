@@ -21,5 +21,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
       - name: Verify CLI version
         run: node bin/proofgate-mcp.js --version
+      - name: Run standalone MCP tests
+        run: npm test
       - name: Publish with provenance (Trusted Publisher)
         run: npm publish --provenance --access public

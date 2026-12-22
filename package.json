@@ -1,7 +1,7 @@
 {
   "name": "proofgate-mcp",
-  "version": "1.0.1",
-  "description": "Zero-dependency stdio MCP bridge for ProofGate — AI agent spend guardrails, proof-of-work verification, and conditional escrow dispatch.",
+  "version": "1.1.0",
+  "description": "Standalone zero-dependency MCP server for ProofGate — AI agent spend caps, COI/NDA compliance gating, deterministic proof-of-work verification, and Ed25519-signed audit chains.",
   "type": "module",
   "license": "MIT",
   "author": "Christopher Pitcock",
@@ -18,11 +18,15 @@
   },
   "files": [
     "bin/",
+    "src/",
     "README.md",
     "LICENSE"
   ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.5.0"
   },
   "keywords": [
     "mcp",
