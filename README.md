@@ -1,6 +1,15 @@
 # proofgate-mcp
 
+[![ProofGate MCP server](https://glama.ai/mcp/servers/pitcockchris79/proofgate-mcp/badges/score.svg)](https://glama.ai/mcp/servers/pitcockchris79/proofgate-mcp)
+
 Zero-dependency stdio **Model Context Protocol (MCP)** bridge for **ProofGate** — connect Claude Desktop, Cursor, OpenClaw, or any MCP-compatible agent to ProofGate's spend guardrails, COI/NDA compliance checks, deterministic proof-of-work verifier, and tamper-evident audit chain.
+
+## Glama MCP Server Listing
+
+ProofGate MCP is listed on the [Glama MCP Server Directory](https://glama.ai/mcp/servers/pitcockchris79/proofgate-mcp). On Glama, you can:
+
+- browse the server's tools and check its quality score
+- test the server online using [MCP Inspector](https://glama.ai/mcp/inspector)
 
 ## Quick Start (`npx`)
 
