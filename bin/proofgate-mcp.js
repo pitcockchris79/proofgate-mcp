@@ -3,7 +3,7 @@ import readline from 'node:readline';
 
 const args = process.argv.slice(2);
 if (args.includes('--version') || args.includes('-v')) {
-  process.stdout.write('proofgate-mcp 1.0.0\n');
+  process.stdout.write('proofgate-mcp 1.0.1\n');
   process.exit(0);
 }
 if (args.includes('--help') || args.includes('-h')) {

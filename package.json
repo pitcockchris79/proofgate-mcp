@@ -1,6 +1,6 @@
 {
   "name": "proofgate-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-dependency stdio MCP bridge for ProofGate — AI agent spend guardrails, proof-of-work verification, and conditional escrow dispatch.",
   "type": "module",
   "license": "MIT",
