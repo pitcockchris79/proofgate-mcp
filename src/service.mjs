@@ -1151,6 +1151,59 @@ export class ProofGateService {
     });
   }
 
+  cancelMandate({ mandateId, orgId = null, actor = 'agent', reason = 'Cancelled by agent' }) {
+    return this._inTx(() => {
+      const row = this.db.prepare('SELECT * FROM mandates WHERE id = ?').get(mandateId);
+      if (!row || (orgId && row.org_id !== orgId)) {
+        throw new NotFoundError(`Mandate '${mandateId}' not found`);
+      }
+      const now = new Date().toISOString();
+      if (row.status === 'PENDING_APPROVAL') {
+        this.db
+          .prepare(
+            `UPDATE mandates SET status = 'REJECTED', approved_by = ?, approval_note = ?, updated_at = ? WHERE id = ?`
+          )
+          .run(actor, reason, now, mandateId);
+        this.appendAudit(
+          'MANDATE_CANCELLED',
+          mandateId,
+          actor,
+          { previous_status: 'PENDING_APPROVAL', refunded_cents: 0, reason },
+          row.org_id
+        );
+        return this.getMandateById(mandateId);
+      }
+      if (row.status === 'DISPATCHED') {
+        const subCount = this.db
+          .prepare('SELECT COUNT(*) AS c FROM submissions WHERE mandate_id = ?')
+          .get(mandateId).c;
+        if (subCount > 0) {
+          throw new ValidationError('Cannot cancel a mandate that already has proof submissions', 409);
+        }
+        this.db
+          .prepare('UPDATE orgs SET wallet_balance_cents = wallet_balance_cents + ? WHERE id = ?')
+          .run(row.total_lock_cents, row.org_id);
+        this.db
+          .prepare(`UPDATE mandates SET status = 'REFUNDED', approval_note = ?, updated_at = ? WHERE id = ?`)
+          .run(reason, now, mandateId);
+        this.appendAudit(
+          'MANDATE_CANCELLED',
+          mandateId,
+          actor,
+          {
+            org_id: row.org_id,
+            previous_status: 'DISPATCHED',
+            refunded_cents: row.total_lock_cents,
+            reason,
+          },
+          row.org_id
+        );
+        return this.getMandateById(mandateId);
+      }
+      throw new ValidationError(`Mandate is '${row.status}' and cannot be cancelled`, 409);
+    });
+  }
+
   assignContractor({ mandateId, orgId = null, contractorId, actor = 'operator' }) {
     return this._inTx(() => {
       const row = this.db.prepare('SELECT * FROM mandates WHERE id = ?').get(mandateId);

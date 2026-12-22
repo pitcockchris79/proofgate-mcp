@@ -1,6 +1,6 @@
 {
   "name": "proofgate-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Standalone zero-dependency MCP server for ProofGate — AI agent spend caps, COI/NDA compliance gating, deterministic proof-of-work verification, and Ed25519-signed audit chains.",
   "type": "module",
   "license": "MIT",

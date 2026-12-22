@@ -1,3 +1,5 @@
+import { RUBRIC_TEMPLATES } from './rubric-templates.mjs';
+
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
 
 export const MCP_TOOLS = [
@@ -35,7 +37,7 @@ export const MCP_TOOLS = [
   {
     name: 'create_mandate',
     description:
-      'Create a policy-checked hiring mandate with a machine-verifiable Proof-of-Work rubric and conditional escrow lock. Automatically enforces single-mandate caps, rolling 24h spend caps, COI/NDA gates, and human approval thresholds.',
+      'Create a policy-checked hiring mandate with a machine-verifiable Proof-of-Work rubric and conditional escrow lock. Automatically enforces single-mandate caps, rolling 24h spend caps, COI/NDA gates, and human approval thresholds. Security boundary: mandates paused in PENDING_APPROVAL intentionally require a human operator (agents cannot self-approve over-cap spend).',
     inputSchema: {
       type: 'object',
       required: ['title', 'category', 'budget_cents', 'rubric'],
@@ -105,7 +107,8 @@ export const MCP_TOOLS = [
   },
   {
     name: 'get_mandate_status',
-    description: 'Fetch a mandate by ID including escrow status, policy decision, verification breakdown, submissions, and signed Proof Receipt.',
+    description:
+      'Fetch a mandate by ID including escrow status, policy decision, verification breakdown, submissions, and signed Proof Receipt. Security boundary: PENDING_APPROVAL approvals and HELD_FOR_REVIEW dispute overrides are strictly human-operator-only.',
     inputSchema: {
       type: 'object',
       required: ['mandate_id'],
@@ -148,6 +151,90 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {},
+    },
+  },
+  {
+    name: 'list_rubric_templates',
+    description:
+      'List prebuilt deterministic Proof-of-Work verification rubric templates (hardware bench, BLE beta QA, RF range, thermal soak, IP65 enclosure, field COI+geofence), optionally filtered by category.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        category: {
+          type: 'string',
+          enum: ['hardware_bench', 'beta_testing', 'field_maintenance'],
+          description: 'Optional category filter.',
+        },
+      },
+    },
+  },
+  {
+    name: 'submit_proof',
+    description:
+      'Submit deliverable measurements, SHA-256-hashed artifacts, and notes against a mandate rubric for deterministic verification. Auto-settles and emits an Ed25519-signed Proof Receipt ONLY when every required check passes; otherwise holds the mandate in HELD_FOR_REVIEW with failure diagnostics (agents cannot override a failed check).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mandate_id: {
+          type: 'string',
+          description: 'Mandate ID (used to resolve submit_token if submit_token is omitted).',
+        },
+        submit_token: {
+          type: 'string',
+          description: 'Contractor submission token from create_mandate/get_mandate_status.',
+        },
+        contractor_id: {
+          type: 'string',
+          description: 'Optional specialist/contractor ID submitting proof.',
+        },
+        metrics: {
+          type: 'object',
+          description: 'Measured numeric, boolean, string, or GPS/timestamp fields evaluated by the rubric.',
+        },
+        artifacts: {
+          type: 'array',
+          description: 'Submitted artifact metadata with SHA-256 digests and byte lengths.',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              kind: { type: 'string' },
+              sha256: { type: 'string' },
+              size_bytes: { type: 'integer' },
+            },
+          },
+        },
+        notes: { type: 'string', description: 'Optional submission notes.' },
+      },
+    },
+  },
+  {
+    name: 'cancel_mandate',
+    description:
+      'Cancel a PENDING_APPROVAL mandate or cancel and atomically refund a DISPATCHED mandate that has zero proof submissions back to the organization escrow balance. Reduces exposure without permitting agents to approve spend or override disputes.',
+    inputSchema: {
+      type: 'object',
+      required: ['mandate_id'],
+      properties: {
+        mandate_id: { type: 'string', description: 'Mandate ID to cancel.' },
+        reason: { type: 'string', description: 'Optional cancellation reason recorded in the audit ledger.' },
+        agent_id: { type: 'string', description: 'Optional actor/agent ID (defaults to authenticated agent).' },
+      },
+    },
+  },
+  {
+    name: 'verify_receipt',
+    description:
+      'Cryptographically verify an Ed25519-signed Proof Receipt returned upon mandate settlement (checks canonical payload hash and signature).',
+    inputSchema: {
+      type: 'object',
+      required: ['receipt'],
+      properties: {
+        receipt: {
+          type: 'object',
+          description: 'Signed Proof Receipt object returned by submit_proof or get_mandate_status.',
+        },
+      },
     },
   },
 ];
@@ -200,7 +287,7 @@ export function handleMcpRequest(rpcMessage, { service, defaultAgentId = null })
         },
         serverInfo: {
           name: 'proofgate',
-          version: '1.1.0',
+          version: '1.2.0',
         },
       });
 
@@ -301,6 +388,54 @@ export function handleMcpRequest(rpcMessage, { service, defaultAgentId = null })
           case 'verify_audit_chain': {
             const integrity = service.verifyAuditChain();
             return jsonRpcResult(id, toolOk({ ok: integrity.valid, integrity }));
+          }
+
+          case 'list_rubric_templates': {
+            const entries = Object.entries(RUBRIC_TEMPLATES).map(([templateId, tpl]) => ({
+              id: templateId,
+              ...tpl,
+            }));
+            const filtered = args.category ? entries.filter((t) => t.category === args.category) : entries;
+            return jsonRpcResult(id, toolOk({ count: filtered.length, templates: filtered }));
+          }
+
+          case 'submit_proof': {
+            let submitToken = args.submit_token || null;
+            if (!submitToken && args.mandate_id) {
+              const target = service.getMandateById(args.mandate_id);
+              if (!target) {
+                return jsonRpcResult(id, toolErr({ ok: false, error: `Mandate '${args.mandate_id}' not found` }));
+              }
+              submitToken = target.submit_token;
+            }
+            if (!submitToken) {
+              return jsonRpcResult(
+                id,
+                toolErr({ ok: false, error: 'Either submit_token or mandate_id is required' })
+              );
+            }
+            const result = service.submitProof({
+              submitToken,
+              contractorId: args.contractor_id || undefined,
+              metrics: args.metrics && typeof args.metrics === 'object' ? args.metrics : {},
+              artifacts: Array.isArray(args.artifacts) ? args.artifacts : [],
+              notes: args.notes || '',
+            });
+            return jsonRpcResult(id, toolOk({ ok: true, ...result }));
+          }
+
+          case 'cancel_mandate': {
+            const mandate = service.cancelMandate({
+              mandateId: args.mandate_id,
+              actor: args.agent_id || defaultAgentId || 'agent',
+              reason: args.reason || 'Cancelled via MCP',
+            });
+            return jsonRpcResult(id, toolOk({ ok: true, mandate }));
+          }
+
+          case 'verify_receipt': {
+            const verification = service.verifyReceipt(args.receipt);
+            return jsonRpcResult(id, toolOk({ ok: verification.valid, verification }));
           }
 
           default:
